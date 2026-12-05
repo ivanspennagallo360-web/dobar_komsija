@@ -1,0 +1,11 @@
+# Ne šalje se na Vercel: tajni ključevi, dev sertifikat, planovi i SQL migracije
+# (baza se menja preko Supabase-a, ne preko deploy-a). Kosa crta na početku znači
+# „samo u korenu projekta“, da se ne izbaci npr. lib/supabase/.
+.env*.local
+/certificates/
+/tasks/
+/supabase/
+/.claude/
+/node_modules/
+/.next/
+/tsconfig.tsbuildinfo
