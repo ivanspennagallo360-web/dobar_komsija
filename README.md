@@ -1,90 +1,47 @@
 # Dobar Komšija
 
-Aplikacija za radnika koji odvozi otpad od vrata klijenata u Kragujevcu: mapa sa klijentima,
-današnja ruta sa redosledom i navigacijom, predstojeće usluge, kalendar, istorija i podsetnici.
-Opis je u [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md), a planovi faza u [tasks/](tasks/).
+A mobile web app for a waste pickup business in Kragujevac, Serbia. The worker sees every client on a map, gets today's stops in the best driving order, marks each pickup as done, and keeps a full history. It's in daily use by a real local business.
 
-## Tehnologije
+The app's interface is in Serbian. The full developer docs, in Serbian, are in [README.sr.md](README.sr.md).
 
-- Next.js 16 (App Router, Cache Components), React 19, TypeScript
-- Supabase: Postgres sa RLS-om, Auth (email + lozinka), pg_cron, pg_net, Vault
-- Tailwind CSS v4, bez UI biblioteke
-- Leaflet sa OpenStreetMap pločicama; adrese se pretvaraju u lokaciju preko Nominatim-a,
-  a ruta se računa preko OSRM-a
-- PWA: ručno pisan service worker (`public/sw.js`), Web Push (`web-push`)
+![Screenshot](docs/screenshot.png)
+<!-- Add a screenshot of the map and today's route here -->
 
-## Pokretanje
+## What it does
 
-1. `npm install`
-2. Kopiraj `.env.example` u `.env.local` i popuni (opis svake promenljive je u fajlu):
-   - `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-     (Supabase Dashboard → Project Settings → API Keys)
-   - ostale su za obaveštenja i trebaju tek na serveru
-3. `npm run dev` i otvori <http://localhost:3000>
+- **Clients:** households and businesses with address, floor, entrance, entry code, phone and notes. The address is turned into a map pin automatically, and the pin can be moved by hand.
+- **Today's route:** stops are ordered for driving from the worker's live GPS position, can be reordered by drag and drop, and open in Google Maps or Waze with one tap.
+- **Pickup statuses:** picked up, skipped with a reason, no garbage, or cancelled by the client. Anything not done by the end of the day moves to the next day.
+- **Schedules:** fixed weekdays per client, every N days, or one-off services like bulky waste or rubble.
+- **Calendar and history:** a monthly view of how many clients are due each day, pickup totals per client, and stats per day, week and month with a CSV report.
+- **Works offline:** today's route and status changes keep working without internet and sync when the connection is back.
+- **Installable on the phone** as a PWA, with push reminders the day before an upcoming service.
 
-Javne registracije nema: nalog se pravi u Supabase Dashboard-u
-(Authentication → Users → Add user, sa „Auto confirm“).
+## Tech
 
-Na telefonu u istoj Wi-Fi mreži: `npm run dev:telefon` i `https://<adresa računara>:3000`
-(sertifikat iz `certificates/`, telefon jednom prikaže upozorenje).
+- Next.js 16 (App Router), React 19, TypeScript
+- Supabase: Postgres with row-level security, Auth, pg_cron and Vault
+- Tailwind CSS v4
+- Leaflet with OpenStreetMap, Nominatim for addresses, OSRM for routes
+- Service worker and Web Push for offline use and reminders
+- Hosted on Vercel
 
-## Komande
+## How to run it
 
-| Komanda | Šta radi |
-|---------|----------|
-| `npm run dev` | dev server |
-| `npm run dev:telefon` | dev server sa HTTPS-om (GPS na telefonu) |
-| `npm run build` | produkcijski build; proverava i pravila Cache Components |
-| `npm run start` | pokreće build lokalno (tu radi i service worker) |
-| `npm run lint` | ESLint |
+1. Install the packages:
+   ```
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and publishable key. The other values are only needed for push reminders.
+3. Run the database migrations in `supabase/migrations/` in order.
+4. Create a user in the Supabase dashboard (there's no public sign-up).
+5. Start the dev server and open http://localhost:3000:
+   ```
+   npm run dev
+   ```
 
-## Bez interneta
+Demo data for testing is in `supabase/seed/`.
 
-- Service worker se uključuje samo u produkciji. Čuva Mapu i Danas, statične fajlove i
-  pločice mape koje su već viđene.
-- Promene statusa i ručni redosled idu u red na uređaju (`localStorage`) i šalju se na
-  `/api/sinhronizacija` čim se veza vrati. Traka iznad sadržaja pokazuje koliko čeka.
-- Ostale izmene (klijenti, zakazivanje) traže internet.
+## How I built it
 
-## Deploy (Vercel)
-
-Aplikacija je na Vercel-u (Hobby), projekat `dobar-komsija`, adresa
-<https://dobar-komsija-ten.vercel.app>, region `fra1` (pored Supabase-a u Frankfurtu).
-`.vercelignore` ne šalje `.env*.local`, `/certificates/`, `/tasks/` ni `/supabase/` (samo koren; `lib/supabase/` ide).
-
-**Nova verzija:** `npx vercel deploy --prod` iz ovog foldera.
-
-**Promenljive** (Vercel → Project → Settings → Environment Variables, okruženje Production):
-
-| Promenljiva | Odakle |
-|-------------|--------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local` |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local` |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | `.env.local` |
-| `VAPID_PRIVATE_KEY` | `.env.local` (tajno) |
-| `VAPID_SUBJECT` | adresa aplikacije, npr. `https://dobar-komsija.vercel.app` |
-| `CRON_SECRET` | `.env.local` (tajno) |
-| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret keys (tajno) |
-| `NOMINATIM_CONTACT`, `OSRM_URL` | opciono |
-
-Posle izmene promenljive treba nova verzija (`npx vercel deploy --prod`), jer se
-`NEXT_PUBLIC_*` upisuju u kod pri buildu.
-
-**Supabase posle prvog deploy-a:**
-- Authentication → URL Configuration: Site URL je adresa sa Vercel-a.
-- Migracija `20261206120000_push_cron_config.sql`, pa Vault tajne `dk_app_url` (adresa) i
-  `dk_cron_secret` (isto kao `CRON_SECRET`) preko `set_push_cron_config`, iz skripte koja
-  čita `.env.local` i koristi `SUPABASE_SECRET_KEY` (lozinka se nigde ne ispisuje).
-- Migracija `20261206120100_push_cron.sql`: cron `dk-push-reminders` svakih 15 minuta
-  od 18 do 24 h po Beogradu zove `/api/push/podsetnici`.
-- Provera: `select * from cron.job_run_details order by start_time desc limit 5;`
-
-## Baza
-
-- Migracije su u `supabase/migrations/` i primenjuju se redom.
-- Svaka nova tabela traži eksplicitan `GRANT` za ulogu `authenticated`, tačno prema RLS
-  politikama; `anon` ne dobija ništa.
-- `pickups` i `route_days` menjaju se samo preko funkcija (`security definer`); direktan
-  INSERT/UPDATE iz aplikacije nije dozvoljen.
-- `supabase/seed/demo_podaci.sql` dodaje probne klijente („Demo …“), a
-  `supabase/seed/demo_brisanje.sql` ih briše. Pokreću se ručno, samo kad treba.
+I planned the app in phases (see [tasks/](tasks/)) and built it with Claude Code, reviewing each phase before moving on.
